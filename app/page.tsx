@@ -18,6 +18,8 @@ import {
   lightPhoto,
   clearDraft,
 } from "@/lib/draft-store";
+import { driveEnabled, type RemotePhoto } from "@/lib/google-drive";
+import { GoogleDriveImport } from "./GoogleDriveImport";
 import { processFiles } from "@/lib/intake";
 import { draftIssues } from "@/lib/client-review";
 import { apiPost } from "@/lib/api-client";
@@ -268,12 +270,12 @@ export default function Home() {
 
   // ── Upload ──────────────────────────────────────────────
   const addFiles = useCallback(
-    async (fileList: FileList | null) => {
+    async (fileList: FileList | RemotePhoto[] | null) => {
       if (!fileList || fileList.length === 0 || importing.current) return;
       setError(null);
-      const files = Array.from(fileList).filter((f) =>
-        f.type.startsWith("image/"),
-      );
+      const files: (File | RemotePhoto)[] = Array.isArray(fileList)
+        ? fileList
+        : Array.from(fileList).filter((file) => file.type.startsWith("image/"));
       if (files.length === 0) {
         setError("Those didn't look like photos. Use JPG, PNG, or WebP.");
         return;
@@ -287,7 +289,8 @@ export default function Home() {
         const result = await processFiles(
           files,
           MAX_PHOTOS - photos.length,
-          async (file) => {
+          async (source) => {
+            const file = "download" in source ? await source.download() : source;
             const p = { id: newId(), ...(await resizeImage(file)) };
             await savePhoto(p);
             processed++;
@@ -1073,6 +1076,12 @@ export default function Home() {
               />
             </div>
 
+            {driveEnabled && (
+              <GoogleDriveImport
+                disabled={sorting || Boolean(importProgress) || photos.length >= MAX_PHOTOS}
+                onImport={addFiles}
+              />
+            )}
             {importProgress && <p aria-live="polite">{importProgress}</p>}
             {photos.length > 0 && (
               <div className="thumbs" aria-label="Selected photos">

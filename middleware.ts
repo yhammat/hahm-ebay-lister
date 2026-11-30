@@ -1,3 +1,4 @@
+import { driveEnabled } from "./lib/google-drive";
 import { NextRequest, NextResponse } from "next/server";
 
 // Evaluated once per cold start — env vars do not change at runtime.
@@ -20,8 +21,10 @@ export function middleware(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     // blob:/data: for in-browser photo resizing previews
     "img-src 'self' data: blob: https://i.ebayimg.com",
-    `connect-src 'self'${process.env.SUPABASE_URL ? " " + new URL(process.env.SUPABASE_URL).origin : ""}`,
-    "frame-src 'none'",
+    `connect-src 'self'${process.env.SUPABASE_URL ? " " + new URL(process.env.SUPABASE_URL).origin : ""}${driveEnabled ? " https://www.googleapis.com https://accounts.google.com/gsi/" : ""}`,
+    driveEnabled
+      ? "frame-src https://accounts.google.com/gsi/ https://docs.google.com https://drive.google.com https://apis.google.com"
+      : "frame-src 'none'",
     "object-src 'none'",
     "base-uri 'self'",
   ].join("; ");
@@ -36,6 +39,7 @@ export function middleware(request: NextRequest) {
   });
   response.headers.set("Content-Security-Policy", csp);
 
+  if (driveEnabled) response.headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   return response;
 }
 

@@ -1,7 +1,7 @@
-export async function processFiles<T>(
-  files: File[],
+export async function processFiles<T, Source extends { name: string }>(
+  files: Source[],
   limit: number,
-  process: (file: File) => Promise<T>,
+  process: (file: Source) => Promise<T>,
 ): Promise<{ values: T[]; errors: string[] }> {
   const selected = files.slice(0, Math.max(0, limit));
   const results: (T | undefined)[] = new Array(selected.length);
