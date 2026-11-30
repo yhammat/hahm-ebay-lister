@@ -236,3 +236,21 @@ own reselling business. The one thing you *can't* do is sell this software or
 offer it as a competing paid product/service. Two years after each release, that
 restriction lifts and it becomes plain MIT. Use it, fork it, share it — just
 don't resell it.
+
+## Import photos from Google Drive (optional)
+
+1. In a Google Cloud project, enable **Google Drive API** and **Google Picker API**.
+2. Set up Google Auth Platform branding and audience. For an external app in testing, add the Google account that will import photos under **Test users**.
+3. Create an OAuth client of type **Web application**. Under **Authorized JavaScript origins** add the exact deployed origin, such as `https://hahm-ebay-lister-swart.vercel.app`. For local development, add `http://localhost:3000` separately.
+4. Create a browser API key. Restrict it to your app’s website and `https://docs.google.com/*`, and restrict its APIs to Google Picker API and Google Drive API.
+5. Set these three Vercel environment variables for Production and redeploy:
+
+   | Name | Value |
+   |---|---|
+   | `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID` | Web OAuth client ID |
+   | `NEXT_PUBLIC_GOOGLE_DRIVE_API_KEY` | Restricted browser API key |
+   | `NEXT_PUBLIC_GOOGLE_DRIVE_PROJECT_NUMBER` | Numeric Google Cloud project number |
+
+The button appears when all three values are set. Click **Import from Google Drive**, approve access, and select JPG, PNG, or WebP photos. They appear in the normal upload area. Click **Sort photos into items** when ready. The app requests Google's per-file `drive.file` scope and uses the short-lived token in the browser for the import. No OAuth client secret or pasted token is needed.
+
+See [Google Picker setup](https://developers.google.com/workspace/drive/picker/guides/web-picker).
