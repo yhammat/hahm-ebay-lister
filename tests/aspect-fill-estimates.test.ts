@@ -5,14 +5,12 @@ const facts = [
   { name: "Shoe Width", value: "Wide", basis: "estimate", quote: "", photoIndices: [1], confidence: 40 },
   { name: "US Shoe Size", value: "6.5", basis: "label", quote: "US 6.5", photoIndices: [1], confidence: 99 },
 ];
-vi.mock("@/lib/anthropic", () => ({
+vi.mock("@/lib/openai", () => ({
   getClient: () => ({}),
   parseModelJson: (t: string) => JSON.parse(t),
 }));
 vi.mock("@/lib/ai-usage", () => ({
-  measuredMessage: async () => ({
-    content: [{ type: "text", text: JSON.stringify({ facts }) }],
-  }),
+  measuredCompletion: async () => JSON.stringify({ facts }),
 }));
 
 it("fills confident estimates, marks them, and leaves low-confidence aspects blank", async () => {

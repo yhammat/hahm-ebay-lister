@@ -1,24 +1,11 @@
-// Exact model IDs prevent browser requests from selecting arbitrary billed models.
-// Deployment owners can override this list with ANTHROPIC_ALLOWED_MODELS.
-const DEFAULT_MODELS = [
-  "claude-opus-5-5",
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "claude-opus-5",
-  "claude-sonnet-5",
-  "claude-opus-4-8",
-  "claude-opus-4-7",
-  "claude-opus-4-6",
-  "claude-sonnet-4-6",
-  "claude-haiku-4-5",
-  "claude-haiku-4-5-20251001",
+export const SORT_MODEL = "gpt-5.4-mini";
+export const ANALYSIS_MODEL = "gpt-5.4";
+
+// Exact IDs keep browser requests from selecting arbitrary billed models.
+export const MODEL_OPTIONS = [
+  { id: SORT_MODEL, displayName: "GPT-5.4 mini", description: "Faster and less expensive for sorting or drafting." },
+  { id: ANALYSIS_MODEL, displayName: "GPT-5.4", description: "For detailed listings and harder-to-identify items." },
 ];
-const allowedModels = () =>
-  new Set(
-    (process.env.ANTHROPIC_ALLOWED_MODELS || DEFAULT_MODELS.join(","))
-      .split(",")
-      .map((s) => s.trim()),
-  );
 const MAX_MODEL_ID_LEN = 64;
 
 /** True when `model` is a non-empty string this deployment is allowed to call. */
@@ -27,7 +14,7 @@ export function isAllowedModel(model: unknown): model is string {
     typeof model === "string" &&
     model.length > 0 &&
     model.length <= MAX_MODEL_ID_LEN &&
-    allowedModels().has(model)
+    MODEL_OPTIONS.some((option) => option.id === model)
   );
 }
 
@@ -41,17 +28,13 @@ export function resolveModel(requested: unknown, fallback: string): string {
   return isAllowedModel(m) ? m : fallback;
 }
 
-// Claude 5.x models always think before answering (Opus 5.5 can't turn it off);
-// effort sets how much. The listing step lets the user pick low or medium for
-// these models; everything else runs at low.
-const THINKS_BY_DEFAULT = /^claude-(opus|sonnet|haiku)-5(-|$)/;
 export const LISTING_EFFORTS = ["low", "medium"] as const;
 export type ListingEffort = (typeof LISTING_EFFORTS)[number];
 export const DEFAULT_EFFORT: ListingEffort = "low";
 
 /** True for models that think by default and take an effort setting. */
 export function thinksByDefault(model: string): boolean {
-  return THINKS_BY_DEFAULT.test(model);
+  return isAllowedModel(model);
 }
 
 /** Client-supplied effort, limited to the levels the UI offers. */

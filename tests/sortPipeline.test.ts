@@ -1,23 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import type Anthropic from "@anthropic-ai/sdk";
+import type OpenAI from "openai";
+import type { ChatCompletion } from "openai/resources/chat/completions";
 import { sortPhotos, SortUnavailableError } from "@/lib/sortPipeline";
 import type { WireImage } from "@/lib/images";
 
 // A tiny valid-looking base64 payload; content is never decoded in the pipeline.
 const IMG: WireImage = { mediaType: "image/jpeg", data: "aGVsbG8=" };
 
-function groupResponse(json: unknown): Anthropic.Message {
+function groupResponse(json: unknown): ChatCompletion {
   return {
-    content: [{ type: "text", text: JSON.stringify(json) }],
-  } as unknown as Anthropic.Message;
+    choices: [{ finish_reason: "stop", message: { content: JSON.stringify(json) } }],
+  } as unknown as ChatCompletion;
 }
 
-function mockClient(create: ReturnType<typeof vi.fn>): Anthropic {
-  return { messages: { create } } as unknown as Anthropic;
+function mockClient(create: ReturnType<typeof vi.fn>): OpenAI {
+  return { chat: { completions: { create } } } as unknown as OpenAI;
 }
 
 describe("sortPhotos time budgeting", () => {
-  it("caps each Anthropic call's timeout and disables SDK-internal retries", async () => {
+  it("caps each OpenAI call's timeout and disables SDK-internal retries", async () => {
     const create = vi
       .fn()
       .mockResolvedValue(
@@ -28,7 +29,19 @@ describe("sortPhotos time budgeting", () => {
 
     await sortPhotos(mockClient(create), [IMG, IMG]);
 
-    expect(create).toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        response_format: { type: "json_object" },
+        messages: expect.arrayContaining([
+          expect.objectContaining({
+            content: expect.arrayContaining([
+              { type: "image_url", image_url: { url: "data:image/jpeg;base64,aGVsbG8=" } },
+            ]),
+          }),
+        ]),
+      }),
+      expect.anything(),
+    );
     for (const call of create.mock.calls) {
       const options = call[1] as { timeout?: number; maxRetries?: number };
       expect(options.maxRetries).toBe(0);

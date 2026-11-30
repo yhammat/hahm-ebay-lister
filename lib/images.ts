@@ -1,11 +1,9 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import type { ChatCompletionContentPart, ChatCompletionContentPartImage } from "openai/resources/chat/completions";
 
 export type WireImage = { mediaType: string; data: string };
-export type ImageBlock = Anthropic.ImageBlockParam;
-type MediaType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
+export type ImageBlock = ChatCompletionContentPartImage;
 
-// Anthropic rejects any single image over 5 MB. Browser resizing keeps photos
-// far under this, but guard anyway so a stray large image is skipped cleanly.
+// Keep the existing per-photo limit to bound request size.
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const ALLOWED_MEDIA = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -25,17 +23,17 @@ export function toImageBlock(img: WireImage | undefined): ImageBlock | null {
   const data = rawBase64(img.data);
   if (data.length * 0.75 > MAX_IMAGE_BYTES) return null;
   return {
-    type: "image",
-    source: { type: "base64", media_type: img.mediaType as MediaType, data },
+    type: "image_url",
+    image_url: { url: `data:${img.mediaType};base64,${data}` },
   };
 }
 
 // Image block for an already-hosted photo (e.g. eBay Picture Services after
-// the batched upload step) — Anthropic fetches the URL itself, so the photo
+// the batched upload step) — OpenAI fetches the URL itself, so the photo
 // never has to ride through our serverless functions again.
 export function urlImageBlock(url: string): ImageBlock | null {
   if (!/^https:\/\//i.test(url)) return null;
-  return { type: "image", source: { type: "url", url } };
+  return { type: "image_url", image_url: { url } };
 }
 
 // Build "Photo N:" text + image content blocks for a set of images, matching
@@ -43,8 +41,8 @@ export function urlImageBlock(url: string): ImageBlock | null {
 export function labeledContent(
   images: WireImage[],
   labelStart = 1,
-): Anthropic.ContentBlockParam[] {
-  const content: Anthropic.ContentBlockParam[] = [];
+): ChatCompletionContentPart[] {
+  const content: ChatCompletionContentPart[] = [];
   images.forEach((img, i) => {
     const block = toImageBlock(img);
     if (!block) return;

@@ -78,7 +78,7 @@ export async function apiPost(path: string, body: unknown): Promise<Response> {
   for (let attempt = 0; attempt < 2 && (await accessRequired(res)); attempt++) {
     const entered = await askForCode(
       attempt === 0
-        ? "Enter your access code. This is the APP_SECRET you set in Vercel (Settings → Environment Variables) — not your Anthropic API key."
+        ? "Enter your access code. This is the APP_SECRET you set in Vercel (Settings → Environment Variables) — not your OpenAI API key."
         : "That didn't match the APP_SECRET set in Vercel — try again:",
     );
     if (!entered || !entered.trim()) return res; // user cancelled — surface the 401

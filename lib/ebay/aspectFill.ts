@@ -1,3 +1,4 @@
+import { SORT_MODEL } from "@/lib/models";
 import {
   ALWAYS_ESTIMATE,
   acceptedPhotoFact,
@@ -6,7 +7,7 @@ import {
   PHOTO_FACT_SCHEMA,
 } from "@/lib/photo-facts";
 import { remainingTime } from "@/lib/network";
-import { measuredMessage } from "@/lib/ai-usage";
+import { measuredCompletion } from "@/lib/ai-usage";
 // Category-aware, photo-grounded item-specifics fill.
 //
 // The initial analysis model writes generic specifics without knowing which
@@ -22,7 +23,7 @@ import { measuredMessage } from "@/lib/ai-usage";
 //
 // Strictly best-effort: any failure leaves the aspects untouched.
 
-import { getClient, parseModelJson } from "@/lib/anthropic";
+import { getClient, parseModelJson } from "@/lib/openai";
 import { toImageBlock, urlImageBlock, type WireImage } from "@/lib/images";
 import type { ListingResult } from "@/lib/types";
 import type { AspectMeta } from "./taxonomy";
@@ -33,7 +34,6 @@ import {
   MAX_MULTI_VALUES,
 } from "./aspects";
 
-const FILL_MODEL = "claude-sonnet-4-6";
 // Prompt-size bound, applied AFTER priority sorting — a category with 60
 // aspects fills its required + recommended ones first, never junk-first.
 const MAX_ASPECTS_TO_FILL = 40;
@@ -161,15 +161,17 @@ Return {"facts":[{"name":"Material","value":"Cashmere","basis":"label","quote":"
 
   try {
     const client = getClient();
-    const resp = await measuredMessage(
+    const resp = await measuredCompletion(
       "specifics",
       client,
       {
-        model: FILL_MODEL,
-        max_tokens: 2200,
-        output_config: {
-          format: {
-            type: "json_schema",
+        model: SORT_MODEL,
+        max_completion_tokens: 2200,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "item_specifics",
+            strict: true,
             schema: {
               type: "object",
               additionalProperties: false,
@@ -189,9 +191,7 @@ Return {"facts":[{"name":"Material","value":"Cashmere","basis":"label","quote":"
       },
       { timeout: remainingTime(60_000), maxRetries: 0 },
     );
-    const block = resp.content.find((b) => b.type === "text");
-    const text = block && block.type === "text" ? block.text : "";
-    const filled = parseModelJson<{ facts?: unknown[] }>(text);
+    const filled = parseModelJson<{ facts?: unknown[] }>(resp);
 
     const byLower = new Map(unfilled.map((a) => [a.name.toLowerCase(), a]));
     let added = 0;

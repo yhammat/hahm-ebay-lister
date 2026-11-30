@@ -8,15 +8,15 @@ import {
   validationMessage,
 } from "@/lib/validation";
 import { collectUsage, currentUsage } from "@/lib/ai-usage";
-import { measuredMessage } from "@/lib/ai-usage";
+import { measuredCompletion } from "@/lib/ai-usage";
 import { NextRequest, NextResponse } from "next/server";
-import type Anthropic from "@anthropic-ai/sdk";
+import type OpenAI from "openai";
 import {
   getClient,
   parseModelJson,
-  AnthropicAuthError,
-  anthropicAuthError,
-} from "@/lib/anthropic";
+  OpenAIAuthError,
+  openAIAuthError,
+} from "@/lib/openai";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 import {
   PROFILE_ROUTER_PROMPT,
@@ -26,7 +26,7 @@ import {
 import { toImageBlock, type ImageBlock } from "@/lib/images";
 import { optimizeTitle } from "@/lib/titleOptimizer";
 import { applyPriceMarkup, priceMarkupPercent } from "@/lib/pricing";
-import { resolveEffort, resolveModel, thinksByDefault } from "@/lib/models";
+import { ANALYSIS_MODEL, SORT_MODEL, resolveEffort, resolveModel } from "@/lib/models";
 import type { AnalyzeRequestBody, ListingResult } from "@/lib/types";
 
 // Analysis takes 20-40s for a multi-photo item on a good day — and far longer
@@ -35,8 +35,6 @@ import type { AnalyzeRequestBody, ListingResult } from "@/lib/types";
 // not a platform kill (FUNCTION_INVOCATION_TIMEOUT).
 export const maxDuration = 300;
 
-const ANALYSIS_MODEL = "claude-opus-4-8";
-const ROUTER_MODEL = "claude-sonnet-4-6";
 const MAX_IMAGES = 24;
 
 // Stop starting work once the budget is spent — headroom under maxDuration.
@@ -62,7 +60,7 @@ function toImageBlocks(images: AnalyzeRequestBody["images"]): ImageBlock[] {
 // Falls back to hard_goods when the router can't run (error or budget spent) —
 // same fallback the catch below has always used.
 async function routeProfile(
-  client: Anthropic,
+  client: OpenAI,
   imageBlocks: ImageBlock[],
   requested: string,
   routerModel: string,
@@ -75,12 +73,13 @@ async function routeProfile(
   if (remaining < MIN_CALL_MS) return "hard_goods";
 
   try {
-    const resp = await measuredMessage(
+    const resp = await measuredCompletion(
       "routing",
       client,
       {
         model: routerModel,
-        max_tokens: 300,
+        max_completion_tokens: 300,
+        response_format: { type: "json_object" },
         messages: [
           {
             role: "user",
@@ -93,21 +92,16 @@ async function routeProfile(
       },
       { timeout: Math.min(ROUTER_TIMEOUT_MS, remaining), maxRetries: 0 },
     );
-    const text = firstText(resp);
+    const text = resp;
     const data = parseModelJson<{ profile?: string }>(text);
     const routed = normalizeItemProfile(data?.profile ?? "auto");
     return routed !== "auto" ? routed : "hard_goods";
   } catch (e) {
     // Auth/billing failures must surface, not silently fall back to a profile.
-    const fatal = anthropicAuthError(e);
+    const fatal = openAIAuthError(e);
     if (fatal) throw fatal;
     return "hard_goods";
   }
-}
-
-function firstText(resp: Anthropic.Message): string {
-  const block = resp.content.find((b) => b.type === "text");
-  return block && block.type === "text" ? block.text.trim() : "";
 }
 
 async function handle(input: unknown) {
@@ -126,11 +120,8 @@ async function handle(input: unknown) {
   // the trusted default on anything unknown (prevents billing an arbitrary or
   // premium model to the owner's key).
   const analysisModel = resolveModel(body.analysisModel, ANALYSIS_MODEL);
-  const routerModel = resolveModel(body.routerModel, ROUTER_MODEL);
-  // Only 5.x models take the user's effort choice; 4.x requests stay unchanged.
-  const analysisEffort = thinksByDefault(analysisModel)
-    ? { effort: resolveEffort(body.analysisEffort) }
-    : {};
+  const routerModel = resolveModel(body.routerModel, SORT_MODEL);
+  const analysisEffort = resolveEffort(body.analysisEffort);
 
   if (!Array.isArray(body.images) || body.images.length === 0) {
     return NextResponse.json(
@@ -147,7 +138,7 @@ async function handle(input: unknown) {
     );
   }
 
-  let client: Anthropic;
+  let client: OpenAI;
   try {
     client = getClient();
   } catch (e) {
@@ -180,26 +171,19 @@ async function handle(input: unknown) {
         break;
       }
       try {
-        const resp = await measuredMessage(
+        const resp = await measuredCompletion(
           "analysis",
           client,
           {
             model: analysisModel,
-            max_tokens: 5000,
-            output_config: {
-              format: { type: "json_schema", schema: AI_LISTING_SCHEMA },
-              ...analysisEffort,
+            max_completion_tokens: 5000,
+            reasoning_effort: analysisEffort,
+            response_format: {
+              type: "json_schema",
+              json_schema: { name: "listing", strict: true, schema: AI_LISTING_SCHEMA },
             },
-            // System prompt is large and identical across requests for the same
-            // profile — cache it to cut cost and latency.
-            system: [
-              {
-                type: "text",
-                text: systemPrompt,
-                cache_control: { type: "ephemeral" },
-              },
-            ],
             messages: [
+              { role: "system", content: systemPrompt },
               {
                 role: "user",
                 content: [
@@ -217,7 +201,7 @@ async function handle(input: unknown) {
             maxRetries: 0,
           },
         );
-        const raw = parseModelJson<Record<string, unknown>>(firstText(resp));
+        const raw = parseModelJson<Record<string, unknown>>(resp);
         const specifics = Array.isArray(raw.specifics) ? raw.specifics : [];
         const supported = specifics.filter((s) =>
           acceptedPhotoFact(s, imageBlocks.length),
@@ -249,7 +233,7 @@ async function handle(input: unknown) {
         );
         return NextResponse.json({ ok: true, listing, usage: currentUsage() });
       } catch (err) {
-        const fatal = anthropicAuthError(err);
+        const fatal = openAIAuthError(err);
         if (fatal) throw fatal; // auth/billing won't fix itself on retry
         lastErr = err;
         if (attempt < 2) {
@@ -259,7 +243,7 @@ async function handle(input: unknown) {
     }
     throw lastErr;
   } catch (e) {
-    if (e instanceof AnthropicAuthError) {
+    if (e instanceof OpenAIAuthError) {
       console.error("[analyze] auth/billing failure:", e.message);
       return NextResponse.json(
         { ok: false, error: e.message },
