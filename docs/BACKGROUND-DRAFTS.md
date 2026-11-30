@@ -18,7 +18,7 @@ the regular in-tab flow is simpler and has no extra services.
 
 ## What it costs
 
-On top of your normal Anthropic and Vercel costs:
+On top of your normal OpenAI and Vercel costs:
 
 | Service | What it does | Cost |
 |---|---|---|
@@ -29,7 +29,7 @@ Prices as of September 2026; check the linked pages.
 
 ## Setup
 
-You need the regular setup (Anthropic key, `APP_SECRET`, and `SESSION_SECRET`)
+You need the regular setup (OpenAI key, `APP_SECRET`, and `SESSION_SECRET`)
 working first.
 
 ### 1. Supabase

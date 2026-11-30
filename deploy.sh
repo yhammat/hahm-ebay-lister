@@ -4,7 +4,7 @@
 # First time only:   vercel login        (logs into your Vercel account)
 # Then, any time:    ./deploy.sh         (deploys the current code to your live site)
 #
-# It also pushes your ANTHROPIC_API_KEY from .env.local up to Vercel so the
+# It also pushes your OPENAI_API_KEY from .env.local up to Vercel so the
 # live site can write listings. Your key is never committed to git.
 
 set -euo pipefail
@@ -28,21 +28,21 @@ bold "✓ Logged in to Vercel as $(vercel whoami 2>/dev/null)"
 bold "Linking project (accepting defaults)…"
 vercel link --yes >/dev/null 2>&1 || true
 
-# 3. Push the Anthropic key from .env.local into Vercel for every environment.
+# 3. Push the OpenAI key from .env.local into Vercel for every environment.
 if [ -f .env.local ]; then
-  KEY="$(grep -E '^ANTHROPIC_API_KEY=' .env.local | head -1 | cut -d= -f2-)"
+  KEY="$(grep -E '^OPENAI_API_KEY=' .env.local | head -1 | cut -d= -f2-)"
   if [ -n "${KEY:-}" ]; then
-    bold "Uploading ANTHROPIC_API_KEY to Vercel…"
+    bold "Uploading OPENAI_API_KEY to Vercel…"
     for ENVN in production preview development; do
-      vercel env rm ANTHROPIC_API_KEY "$ENVN" -y >/dev/null 2>&1 || true
-      printf "%s" "$KEY" | vercel env add ANTHROPIC_API_KEY "$ENVN" >/dev/null 2>&1 || true
+      vercel env rm OPENAI_API_KEY "$ENVN" -y >/dev/null 2>&1 || true
+      printf "%s" "$KEY" | vercel env add OPENAI_API_KEY "$ENVN" >/dev/null 2>&1 || true
     done
     echo "  done."
   else
-    bold "⚠ No ANTHROPIC_API_KEY found in .env.local — add it in the Vercel dashboard later."
+    bold "⚠ No OPENAI_API_KEY found in .env.local — add it in the Vercel dashboard later."
   fi
 else
-  bold "⚠ No .env.local found — set ANTHROPIC_API_KEY in the Vercel dashboard later."
+  bold "⚠ No .env.local found — set OPENAI_API_KEY in the Vercel dashboard later."
 fi
 
 # 4. Deploy to production.

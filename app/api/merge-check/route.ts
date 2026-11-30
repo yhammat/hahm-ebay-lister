@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getClient, AnthropicAuthError } from "@/lib/anthropic";
+import { getClient, OpenAIAuthError } from "@/lib/openai";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 import { checkMergePair } from "@/lib/sortPipeline";
 import { isAllowedModel } from "@/lib/models";
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     );
     return NextResponse.json({ ok: true, merge });
   } catch (e) {
-    if (e instanceof AnthropicAuthError) {
+    if (e instanceof OpenAIAuthError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: e.status });
     }
     return safeErrorResponse("merge-check", e, "Merge check failed.");

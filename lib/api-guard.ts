@@ -4,7 +4,7 @@ import crypto from "crypto";
 /**
  * Access guard for the AI-powered API routes.
  *
- * These routes spend real money (Anthropic API calls) on every request, so a
+ * These routes spend real money (OpenAI API calls) on every request, so a
  * public deployment must not leave them open. Set APP_SECRET in your
  * environment and the app will ask for the access code once per device
  * (it's remembered in the browser afterwards).

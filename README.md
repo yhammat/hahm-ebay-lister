@@ -5,7 +5,7 @@ it sorts them into separate items → writes a full eBay listing for each →
 posts them to eBay.** Runs as your own private website on Vercel; works on your
 computer and your phone.
 
-It's **bring-your-own-keys**: you plug in your own Anthropic (AI) key and your
+It's **bring-your-own-keys**: you plug in your own OpenAI (AI) key and your
 own eBay developer keys, so you're in full control and there's no middleman.
 
 ---
@@ -25,14 +25,16 @@ own eBay developer keys, so you're in full control and there's no middleman.
 
 ## What you'll need (all free to start)
 
-1. **An Anthropic API key** — the AI that writes listings. Get one at
-   <https://console.anthropic.com/> (you pay Anthropic per use; pennies per item).
+1. **An OpenAI API key** — the AI that writes listings. Get one at
+   <https://platform.openai.com/api-keys> (billed separately from ChatGPT).
 2. **An eBay developer keyset** — to post listings. Free at
    <https://developer.ebay.com/>. You'll need the **App ID**, **Cert ID**, and a
    **RuName** (explained below). *Only needed for posting — sorting and writing
    work without it.*
 3. **A Vercel account** — free hosting. <https://vercel.com/>
 4. **Node.js** installed on your computer — <https://nodejs.org/> (the "LTS" version).
+
+Photo sorting defaults to GPT-5.4 mini and listing drafts default to GPT-5.4. You can choose either model in the app.
 
 > There are two ways to set this up. **Not a coder? Use the Quick Start.**
 > Comfortable in a terminal? Skip to *Setup for developers*.
@@ -44,24 +46,24 @@ own eBay developer keys, so you're in full control and there's no middleman.
 You can get your own copy running without ever opening a terminal.
 
 **1. Make your free accounts and grab your keys.**
-   - Anthropic key at <https://console.anthropic.com/> → "API Keys" → create one (starts with `sk-ant-`).
+   - OpenAI key at <https://platform.openai.com/api-keys> → "API Keys" → create one (starts with `sk-`).
    - eBay developer keyset at <https://developer.ebay.com/> (do this part later if you only want to write listings, not post them).
    - A Vercel account at <https://vercel.com/> — sign up **with GitHub** (it'll make a free GitHub account too if you don't have one).
 
 **2. Deploy your own copy in a few clicks.**
    Click the button (it copies this project to your own GitHub and deploys it on Vercel):
 
-   [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/ashnicholes-droid/hahm-ebay-lister)
+   [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/yhammat/hahm-ebay-lister)
 
    Set **both** of these environment variables. Vercel sometimes asks for them
    during the deploy — but **its current flow often doesn't ask at all**. If you
    weren't prompted, deploy first, then add them under **your project →
    Settings → Environment Variables** and hit **Redeploy** (Deployments → ⋯ →
    Redeploy):
-   - `ANTHROPIC_API_KEY` — your Anthropic key (starts with `sk-ant-`).
+   - `OPENAI_API_KEY` — your OpenAI key (starts with `sk-`).
    - `APP_SECRET` — any access code you make up (a memorable phrase works). A
      deployed app **won't run without this**: it stops strangers from spending
-     your Anthropic credits, and every AI action returns an error until it's set.
+     your OpenAI credits, and every AI action returns an error until it's set.
 
    (You can add the eBay variables later.) After deploying you'll get a web
    address like `https://your-app.vercel.app`.
@@ -82,17 +84,17 @@ who want to run it locally or tinker.
 
 ### 1. Get the code
 ```bash
-git clone https://github.com/ashnicholes-droid/hahm-ebay-lister.git
+git clone https://github.com/yhammat/hahm-ebay-lister.git
 cd hahm-ebay-lister
 npm install
 ```
 
 ### 2. Try it locally (optional)
 Create a file called `.env.local` (copy from `.env.example`) and add at least
-your Anthropic key:
+your OpenAI key:
 ```bash
 cp .env.example .env.local
-# then edit .env.local and set ANTHROPIC_API_KEY=sk-ant-...
+# then edit .env.local and set OPENAI_API_KEY=sk-...
 npm run dev
 ```
 Open <http://localhost:3000>. You can sort and write listings right away.
@@ -144,8 +146,8 @@ and redeploy with `vercel --prod`.
 
 | Variable | Required | What it is |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | ✅ | Your Anthropic API key (writes the listings) |
-| `APP_SECRET` | ✅ for deployed apps | Access code protecting the AI endpoints so strangers can't spend your Anthropic credits. **A deployed (production) app fails closed without it** — every AI route returns an error until it's set. Asked for once per device, then remembered. Optional only for local dev. |
+| `OPENAI_API_KEY` | ✅ | Your OpenAI API key (writes the listings) |
+| `APP_SECRET` | ✅ for deployed apps | Access code protecting the AI endpoints so strangers can't spend your OpenAI credits. **A deployed (production) app fails closed without it** — every AI route returns an error until it's set. Asked for once per device, then remembered. Optional only for local dev. |
 | `EBAY_CLIENT_ID` | for posting | eBay App ID |
 | `EBAY_CLIENT_SECRET` | for posting | eBay Cert ID |
 | `EBAY_RU_NAME` | for posting | Your eBay RuName — the short `Name-XXXX-XXXX-XXXX` identifier, **not** the long "Sign In (OAuth)" URL |
@@ -190,14 +192,14 @@ flowchart TD
         E["/api/ebay/*<br/>connect + publish"]
         C[["🔒 encrypted cookie<br/>(eBay refresh token)"]]
     end
-    AN["Anthropic API<br/>(your key)"]
+    AI["OpenAI API<br/>(your key)"]
     EB["eBay APIs<br/>(your developer keys)"]
 
     U -->|"all photos (thumbnails)"| S
     U -->|"one item's photos"| A
     U -->|"post listing"| E
-    S --> AN
-    A --> AN
+    S --> AI
+    A --> AI
     E <--> C
     E -->|"upload photos · inventory → offer → publish"| EB
 ```
@@ -217,7 +219,7 @@ flowchart TD
 
 ## Costs
 
-- **Anthropic**: a few cents per item (sorting + writing). You set your own key.
+- **OpenAI**: Sorting and drafting are billed per token and depend on model and photo count. See [OpenAI API pricing](https://openai.com/api/pricing/).
 - **eBay**: normal eBay selling fees apply to listings you post.
 - **Vercel**: free Hobby tier is plenty for personal use.
 - **Background drafts** (optional): Supabase and Inngest free tiers to start.

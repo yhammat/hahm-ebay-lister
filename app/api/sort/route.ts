@@ -1,13 +1,13 @@
 import { collectUsage, currentUsage } from "@/lib/ai-usage";
 import { NextRequest, NextResponse } from "next/server";
-import { getClient, AnthropicAuthError } from "@/lib/anthropic";
+import { getClient, OpenAIAuthError } from "@/lib/openai";
 import { guardApiRequest, safeErrorResponse } from "@/lib/api-guard";
 import { sortPhotos, SortUnavailableError } from "@/lib/sortPipeline";
 import { isAllowedModel } from "@/lib/models";
 import type { WireImage } from "@/lib/images";
 
 // Sorting makes several model calls across grouping/verify/merge stages. 300s
-// (already used by the publish route) gives slow Anthropic days room to finish;
+// (already used by the publish route) gives slow OpenAI days room to finish;
 // the pipeline's own SORT_TIME_BUDGET_MS (250s) makes it return a partial
 // result before the platform would kill the function.
 export const maxDuration = 300;
@@ -68,7 +68,7 @@ async function handle(req: NextRequest) {
     }
     return NextResponse.json({ ok: true, usage: currentUsage(), ...result });
   } catch (e) {
-    if (e instanceof AnthropicAuthError) {
+    if (e instanceof OpenAIAuthError) {
       console.error("[sort] auth/billing failure:", e.message);
       return NextResponse.json(
         { ok: false, error: e.message },

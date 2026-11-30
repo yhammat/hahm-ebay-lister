@@ -1,6 +1,8 @@
-import { measuredMessage } from "@/lib/ai-usage";
-import type Anthropic from "@anthropic-ai/sdk";
-import { anthropicAuthError, parseModelJson } from "@/lib/anthropic";
+import type { ChatCompletionContentPart } from "openai/resources/chat/completions";
+import { SORT_MODEL } from "@/lib/models";
+import { measuredCompletion } from "@/lib/ai-usage";
+import type OpenAI from "openai";
+import { openAIAuthError, parseModelJson } from "@/lib/openai";
 import {
   buildSortPrompt,
   buildVerifyGroupPrompt,
@@ -9,11 +11,9 @@ import {
 } from "@/lib/prompts";
 import { labeledContent, toImageBlock, type WireImage } from "@/lib/images";
 
-const GROUP_MODEL = "claude-sonnet-4-6";
-const CHECK_MODEL = "claude-sonnet-4-6";
 const BATCH_SIZE = 10;
 
-// Concurrency caps — keep parallel bursts gentle so we don't trip Anthropic's
+// Concurrency caps — keep parallel bursts gentle so we don't trip OpenAI's
 // per-minute rate limits on big batches (which silently zeroed out sorting).
 const GROUP_CONCURRENCY = 2;
 const VERIFY_CONCURRENCY = 3;
@@ -24,7 +24,7 @@ const MERGE_CONCURRENCY = 4;
 // result instead of being killed by the platform (FUNCTION_INVOCATION_TIMEOUT,
 // which loses everything).
 export const SORT_TIME_BUDGET_MS = 250_000;
-// Cap each Anthropic call — the SDK default timeout is 10 MINUTES, so one
+// Cap each OpenAI call — the SDK default timeout is 10 MINUTES, so one
 // stalled call could otherwise eat the whole function budget before our own
 // retry logic ever saw it.
 const PER_CALL_TIMEOUT_MS = 60_000;
@@ -54,11 +54,6 @@ export class SortUnavailableError extends Error {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function firstText(resp: Anthropic.Message): string {
-  const block = resp.content.find((b) => b.type === "text");
-  return block && block.type === "text" ? block.text.trim() : "";
-}
-
 // Run an async fn over items with a fixed concurrency cap, preserving order.
 async function mapLimit<T, R>(
   items: T[],
@@ -80,15 +75,15 @@ async function mapLimit<T, R>(
   return results;
 }
 
-// Call Claude and parse JSON, retrying transient/rate-limit errors with backoff.
+// Call OpenAI and parse JSON, retrying transient/rate-limit errors with backoff.
 // `deadline` (epoch ms) bounds the whole attempt loop: calls are skipped once
 // the budget is (nearly) spent, and each call's HTTP timeout never extends past
 // it. SDK-internal retries are disabled — this loop is the only retry layer, so
 // time spent is predictable.
-async function claudeJson<T>(
-  client: Anthropic,
+async function openAIJson<T>(
+  client: OpenAI,
   model: string,
-  content: Anthropic.ContentBlockParam[],
+  content: ChatCompletionContentPart[],
   maxTokens: number,
   label: string,
   deadline: number,
@@ -100,24 +95,28 @@ async function claudeJson<T>(
       return null;
     }
     try {
-      const resp = await measuredMessage(
+      const resp = await measuredCompletion(
         "sort",
         client,
         {
           model,
-          max_tokens: maxTokens,
-          messages: [{ role: "user", content }],
+          max_completion_tokens: maxTokens,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: "Return a JSON object only." },
+            { role: "user", content },
+          ],
         },
         { timeout: Math.min(PER_CALL_TIMEOUT_MS, remaining), maxRetries: 0 },
       );
-      return parseModelJson<T>(firstText(resp));
+      return parseModelJson<T>(resp);
     } catch (e) {
       const status =
         e && typeof e === "object" && "status" in e
           ? Number((e as { status?: number }).status)
           : undefined;
       // Account-level failures won't fix themselves on retry — surface them.
-      const fatal = anthropicAuthError(e);
+      const fatal = openAIAuthError(e);
       if (fatal) throw fatal;
       const retryable = status === undefined || RETRYABLE_STATUS.has(status);
       if (attempt < 3 && retryable) {
@@ -146,7 +145,7 @@ async function claudeJson<T>(
 // The merge step (step 3) reunites any item split across a batch boundary, so
 // batches don't need sequential context — letting us parallelize safely.
 async function groupPhotos(
-  client: Anthropic,
+  client: OpenAI,
   images: WireImage[],
   model: string,
   deadline: number,
@@ -169,7 +168,7 @@ async function groupPhotos(
   }
 
   const perBatch = await mapLimit(batches, GROUP_CONCURRENCY, async (b) => {
-    const content: Anthropic.ContentBlockParam[] = [
+    const content: ChatCompletionContentPart[] = [
       ...labeledContent(b.batch, b.labelStart),
     ];
     const note =
@@ -180,7 +179,7 @@ async function groupPhotos(
       type: "text",
       text: buildSortPrompt(b.batch.length, b.labelStart, b.labelEnd, note),
     });
-    const data = await claudeJson<{
+    const data = await openAIJson<{
       groups?: { folder_name?: string; photo_indices?: number[] }[];
     }>(
       client,
@@ -225,7 +224,7 @@ async function groupPhotos(
 // A verify that can't run (budget spent) keeps the group as sorted — a rougher
 // result beats a platform timeout that loses the whole sort.
 async function verifyGroups(
-  client: Anthropic,
+  client: OpenAI,
   images: WireImage[],
   groups: { name: string; indices: number[] }[],
   model: string,
@@ -246,7 +245,7 @@ async function verifyGroups(
       type: "text",
       text: buildVerifyGroupPrompt(group.indices.length),
     });
-    const result = await claudeJson<{
+    const result = await openAIJson<{
       valid?: boolean;
       keep_indices?: number[];
     }>(client, model, content, 300, `verify ${group.name}`, deadline);
@@ -269,7 +268,7 @@ async function verifyGroups(
 // Step 3 — merge adjacent groups that are really one item split in two.
 // A pair that can't be checked (budget spent) simply stays unmerged.
 async function mergeSplitGroups(
-  client: Anthropic,
+  client: OpenAI,
   images: WireImage[],
   groups: { name: string; indices: number[] }[],
   model: string,
@@ -287,7 +286,7 @@ async function mergeSplitGroups(
       const aBlock = toImageBlock(images[group.indices[0]]);
       const bBlock = toImageBlock(images[next.indices[0]]);
       if (!aBlock || !bBlock) return false;
-      const content: Anthropic.ContentBlockParam[] = [
+      const content: ChatCompletionContentPart[] = [
         ...labeledContent(group.indices.map((i) => images[i])),
         { type: "text", text: "--- Group B ---" },
         ...labeledContent(next.indices.map((i) => images[i])),
@@ -299,7 +298,7 @@ async function mergeSplitGroups(
           ),
         },
       ];
-      const result = await claudeJson<{ merge?: boolean }>(
+      const result = await openAIJson<{ merge?: boolean }>(
         client,
         model,
         content,
@@ -327,7 +326,7 @@ async function mergeSplitGroups(
 // items for comparison. Require an explicit visual explanation; uncertainty
 // stays unassigned rather than becoming a new listing or an automatic merge.
 async function recoverDetailPhotos(
-  client: Anthropic,
+  client: OpenAI,
   images: WireImage[],
   groups: { name: string; indices: number[] }[],
   model: string,
@@ -348,7 +347,7 @@ async function recoverDetailPhotos(
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 2);
     if (!candidates.length) continue;
-    const content: Anthropic.ContentBlockParam[] = [
+    const content: ChatCompletionContentPart[] = [
       { type: "text", text: "UNASSIGNED DETAIL PHOTO:" },
       ...labeledContent([images[index]]),
     ];
@@ -362,7 +361,7 @@ async function recoverDetailPhotos(
       type: "text",
       text: 'Is the unassigned image a tag, close-up or tape-measure view of exactly one candidate item? Compare textile texture, seams, trim, shape, color and measurement placement with ALL candidate views. A cropped view need not show the full item, but matching color or adjacency alone is insufficient. Reject conflicting labels/construction or ambiguous identical items. Return {"group":0,"detailPhoto":false,"evidence":""} if uncertain. Otherwise return {"group":1-based candidate number,"detailPhoto":true,"evidence":"specific visible matching features"}. JSON only.',
     });
-    const vote = await claudeJson<{
+    const vote = await openAIJson<{
       group?: number;
       detailPhoto?: boolean;
       evidence?: string;
@@ -427,7 +426,7 @@ function uniqueNames(
 // across the chunk boundary gets split). Same prompt as the in-request merge
 // step, exposed for the /api/merge-check route.
 export async function checkMergePair(
-  client: Anthropic,
+  client: OpenAI,
   imageA: WireImage,
   imageB: WireImage,
   countA: number,
@@ -437,7 +436,7 @@ export async function checkMergePair(
   const aBlock = toImageBlock(imageA);
   const bBlock = toImageBlock(imageB);
   if (!aBlock || !bBlock) return false;
-  const content: Anthropic.ContentBlockParam[] = [
+  const content: ChatCompletionContentPart[] = [
     { type: "text", text: "Photo 1:" },
     aBlock,
     { type: "text", text: "--- Group B ---" },
@@ -448,9 +447,9 @@ export async function checkMergePair(
       text: 'These are only two representative photos, not all group photos. Return {"merge":false} unless identifying marks prove this is the same physical item. Never infer sameness merely from similar appearance.',
     },
   ];
-  const result = await claudeJson<{ merge?: boolean }>(
+  const result = await openAIJson<{ merge?: boolean }>(
     client,
-    model ?? CHECK_MODEL,
+    model ?? SORT_MODEL,
     content,
     100,
     "merge chunk-boundary",
@@ -461,12 +460,12 @@ export async function checkMergePair(
 }
 
 export async function sortPhotos(
-  client: Anthropic,
+  client: OpenAI,
   images: WireImage[],
   model?: string,
   budgetMs: number = SORT_TIME_BUDGET_MS,
 ): Promise<SortResult> {
-  const m = model ?? GROUP_MODEL;
+  const m = model ?? SORT_MODEL;
   const deadline = Date.now() + budgetMs;
   const grouped = await groupPhotos(client, images, m, deadline);
   if (grouped.length === 0) return { groups: [], orphanIndices: [] };
