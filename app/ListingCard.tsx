@@ -1,6 +1,7 @@
 "use client";
 
 import { DraftControls } from "./DraftControls";
+import { FacebookMarketplaceButton } from "./FacebookMarketplaceButton";
 import { draftIssues } from "@/lib/client-review";
 import { useEffect, useMemo, useState } from "react";
 import { SIZE_REQUIRED_CATEGORIES } from "@/lib/categories";
@@ -337,6 +338,11 @@ export function ListingCard({
             group={group}
             photoById={photoById}
             onGroupEdit={onGroupEdit}
+          />
+          <FacebookMarketplaceButton
+            title={listing.title}
+            description={listing.description}
+            price={priceNum}
           />
           {/* eBay posting */}
           {group.postStatus === "posted" ? (

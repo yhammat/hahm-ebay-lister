@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Listing Writer for Facebook Marketplace",
+  "version": "0.1.0",
+  "minimum_chrome_version": "102",
+  "description": "Fill the Marketplace title, price, and description from Listing Writer for review.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyZIEyzsMUEU9lMZ0WAfE5oa1qWcfgObw4xa1M/LFRJkzbj6f/IyLjRhijOUObA6lRJR0jYNUQNkrRFjFaGtvozhink/ItDm86MK8Q4hUSFzMfYGj6ANI4rHu3D/gH635SgU/28rxwXYGa49ZT9iLf6pfSIP0Ki5RRL2CqNuQJ7T0UJYlfgr3KDpkp67QvSid9/bECBi+HgFHC7YlU0XC3VPuhEcFCGP2+H9IRRU3d3LuLPg2BnGsPjbV8BcA/9p0M4/srW9NYbhXBDe3UG5kmdvPK/n5smMaXljOWuZ0/87MOVevs1gVlUK5szowYBbTY8QIkznmEEYHQQzIpI7GPwIDAQAB",
+  "permissions": [
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://www.facebook.com/*"
+  ],
+  "externally_connectable": {
+    "matches": [
+      "https://hahm-ebay-lister-swart.vercel.app/*",
+      "http://localhost:3000/*"
+    ]
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Listing Writer for Facebook Marketplace"
+  }
+}
