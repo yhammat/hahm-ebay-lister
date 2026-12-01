@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   useCallback,
   useEffect,
@@ -978,15 +979,18 @@ export default function Home() {
         )}
       </div>
       <header className="masthead">
-        <span className="logo-mark" aria-hidden="true">
-          🪄
-        </span>
+        <Image
+          className="brand-logo"
+          src="/northwest-estate-sales-logo.png"
+          alt="Northwest Estate Sales"
+          width={1000}
+          height={250}
+          priority
+          unoptimized
+        />
         <div>
           <h1>Listing Writer</h1>
-          <p>
-            Upload a pile of photos · auto-sort into items · write every
-            listing.
-          </p>
+          <a href="https://nwestatesale.com">nwestatesale.com</a>
         </div>
       </header>
 
@@ -996,19 +1000,23 @@ export default function Home() {
         <>
           <section className="hero">
             <h2>
-              Dump every photo. <em>We&rsquo;ll sort it out.</em>
+              Add your item photos. <em>We&rsquo;ll sort them.</em>
             </h2>
             <p>
-              Add all your photos for the whole batch at once. The app groups
-              them into separate items, then writes a polished eBay listing for
-              each one.
+              Upload a batch of estate inventory photos, group them by item,
+              and create eBay listing drafts you can review before publishing.
             </p>
           </section>
 
-          <section className="panel" aria-labelledby="upload-heading">
-            <h2 id="upload-heading" className="section-label">
-              1 · Add all your photos
-            </h2>
+          <section className="panel intake-panel" aria-labelledby="upload-heading">
+            <div className="intake-heading">
+              <h2 id="upload-heading" className="section-label">Add your photos</h2>
+              {photos.length > 0 && (
+                <span className="photo-count" aria-live="polite">
+                  {photos.length} {photos.length === 1 ? "photo" : "photos"} selected
+                </span>
+              )}
+            </div>
 
             <div className="field bin-field">
               <label htmlFor="bin">
@@ -1102,8 +1110,7 @@ export default function Home() {
             )}
 
             <div
-              className="result-actions"
-              style={{ borderTop: "none", paddingTop: 0 }}
+              className="result-actions intake-actions"
             >
               <ModelSelector />
               <button
