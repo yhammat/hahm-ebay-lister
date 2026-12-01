@@ -11,12 +11,15 @@ export function cleanGeneratedDescription(description: string): string {
       "See photos for measurements.",
     )
     .replace(/\bseller\s+to\s+verify\s*\.?/gi, "")
-    .replace(/(^|[.!?])\s*[;:,]+\s*/g, "$1 ")
-    .replace(/\s+([.;,])/g, "$1")
-    .replace(/\s+/g, " ")
+    .replace(/(^|[.!?])[ \t]*[;:,]+[ \t]*/g, "$1 ")
+    .replace(/[ \t]+([.;,])/g, "$1")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim()
     .replace(
-      /(^|[.!?]\s+)([a-z])/g,
+      /(^|[.!?]\s+|\n)([a-z])/g,
       (_, start, letter) => start + letter.toUpperCase(),
     );
 }
