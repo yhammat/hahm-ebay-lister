@@ -132,7 +132,11 @@ export function ListingCard({
               ) : (
                 <>
                   {formatPrice(listing?.suggested_price)} ·{" "}
-                  {draftIssues(group).length ? "needs review" : "ready"}
+                  {group.postStatus === "posted"
+                    ? "eBay published"
+                    : draftIssues(group).length
+                      ? "eBay needs review"
+                      : "eBay ready"}
                 </>
               ))}
             {group.status === "error" && (
@@ -162,243 +166,273 @@ export function ListingCard({
       </header>
 
       {open && listing && group.status === "done" && (
-        <fieldset
-          className="listing-card-body"
-          disabled={
-            group.postStatus === "posted" || group.postStatus === "posting"
-          }
-        >
-          <div className="result-field">
-            <label>
-              Title
-              <span className={`count${titleLen > TITLE_LIMIT ? " over" : ""}`}>
-                {titleLen}/{TITLE_LIMIT}
-              </span>
-            </label>
-            <input
-              type="text"
-              className="title-input"
-              value={listing.title}
-              onChange={(e) => onEdit(group.id, { title: e.target.value })}
-            />
-            <div className="copy-row">
-              <CopyButton text={listing.title} label="title" />
-            </div>
-          </div>
-
-          <div className="meta-row">
-            {/* SKU stays editable up until the item is posted, so a SKU fix
-                never requires going back and re-writing listings (issue #30). */}
-            <div className="stat editable">
-              <label className="k" htmlFor={`sku-${group.id}`}>
-                SKU
+        <div className="listing-card-body">
+          <fieldset
+            className="listing-shared"
+            disabled={
+              group.postStatus === "posted" || group.postStatus === "posting"
+            }
+          >
+            <legend className="listing-section-title">
+              Shared item details
+            </legend>
+            <div className="result-field">
+              <label>
+                Title
+                <span
+                  className={`count${titleLen > TITLE_LIMIT ? " over" : ""}`}
+                >
+                  {titleLen}/{TITLE_LIMIT}
+                </span>
               </label>
               <input
-                id={`sku-${group.id}`}
                 type="text"
-                className="size-input"
-                value={group.sku}
-                disabled={group.postStatus === "posted"}
-                onChange={(e) => onRenameSku(group.id, e.target.value)}
+                className="title-input"
+                value={listing.title}
+                onChange={(e) => onEdit(group.id, { title: e.target.value })}
               />
-            </div>
-            <div
-              className={`stat editable${priceMissing ? " needs-attention" : ""}`}
-            >
-              <label className="k" htmlFor={`price-${group.id}`}>
-                Price
-              </label>
-              <div className="price-input">
-                <span aria-hidden="true">$</span>
-                <input
-                  id={`price-${group.id}`}
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  value={priceToInput(listing.suggested_price)}
-                  onChange={(e) =>
-                    onEdit(group.id, {
-                      suggested_price:
-                        e.target.value === "" ? "" : Number(e.target.value),
-                    })
-                  }
-                />
+              <div className="copy-row">
+                <CopyButton text={listing.title} label="title" />
               </div>
-              {group.comps?.ok && group.comps.median !== undefined && (
-                <span className="comps-line" title={group.comps.basis}>
-                  Market: {group.comps.count} similar active listings, $
-                  {group.comps.low?.toFixed(0)}–${group.comps.high?.toFixed(0)}
-                  {" · "}
-                  <button
-                    type="button"
-                    className="comps-use"
-                    onClick={() =>
-                      onEdit(group.id, {
-                        suggested_price:
-                          group.comps!.listPrice ?? group.comps!.median,
-                      })
-                    }
-                  >
-                    {/* listPrice = median + the deployment's storewide markup */}
-                    {group.comps.listPrice !== undefined
-                      ? `use $${group.comps.listPrice.toFixed(2)} (median + markup)`
-                      : `use median $${group.comps.median.toFixed(2)}`}
-                  </button>
-                </span>
-              )}
             </div>
-            <div className="stat editable">
-              <label className="k" htmlFor={`cond-${group.id}`}>
-                Condition
-              </label>
-              <select
-                id={`cond-${group.id}`}
-                value={listing.condition ?? "GOOD"}
-                onChange={(e) =>
-                  onEdit(group.id, {
-                    condition: e.target.value,
-                    ebay_condition: "",
-                  })
-                }
-              >
-                {/* Keep an unexpected model value selectable rather than losing it. */}
-                {listing.condition &&
-                  !CONDITIONS.some((c) => c.value === listing.condition) && (
-                    <option value={listing.condition}>
-                      {listing.condition.replace(/_/g, " ")}
-                    </option>
-                  )}
-                {CONDITIONS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            {listing.brand && (
-              <div className="stat">
-                <div className="k">Brand</div>
-                <div className="v">{listing.brand}</div>
-              </div>
-            )}
-            {(sizeRequired || listing.size) && (
-              <div
-                className={`stat editable${sizeMissing ? " needs-attention" : ""}`}
-              >
-                <label className="k" htmlFor={`size-${group.id}`}>
-                  Size
+
+            <div className="meta-row">
+              {/* SKU stays editable up until the item is posted, so a SKU fix
+                  never requires going back and re-writing listings (issue #30). */}
+              <div className="stat editable">
+                <label className="k" htmlFor={`sku-${group.id}`}>
+                  SKU
                 </label>
                 <input
-                  id={`size-${group.id}`}
+                  id={`sku-${group.id}`}
                   type="text"
                   className="size-input"
-                  value={listing.size ?? ""}
-                  placeholder={sizeRequired ? "e.g. M, 32x34, 10.5" : "—"}
-                  onChange={(e) => onEdit(group.id, { size: e.target.value })}
+                  value={group.sku}
+                  disabled={group.postStatus === "posted"}
+                  onChange={(e) => onRenameSku(group.id, e.target.value)}
                 />
               </div>
-            )}
-          </div>
-
-          {sizeMissing && (
-            <p className="size-warning" role="alert">
-              ⚠️ No size found on the tag. eBay now blocks apparel listings
-              without a standard size — check the photos or measure the item,
-              then fill in Size above before posting.
-            </p>
-          )}
-
-          {priceMissing && (
-            <p className="size-warning" role="alert">
-              ⚠️ No price yet — the analysis couldn&rsquo;t estimate one for
-              this item. Set a price above before posting
-              {group.comps?.ok ? " (see the market check under Price)" : ""}.
-            </p>
-          )}
-
-          <div className="result-field">
-            <label>Description</label>
-            <textarea
-              value={listing.description}
-              onChange={(e) =>
-                onEdit(group.id, { description: e.target.value })
-              }
-              rows={8}
-            />
-            <div className="copy-row">
-              <CopyButton text={listing.description} label="description" />
-            </div>
-          </div>
-
-          <button type="button" onClick={() => onRetry(group.id)}>
-            Re-analyze selected photos (replaces this draft)
-          </button>
-          <DraftControls
-            group={group}
-            photoById={photoById}
-            onGroupEdit={onGroupEdit}
-          />
-          <FacebookMarketplaceButton
-            title={listing.title}
-            description={listing.description}
-            price={priceNum}
-          />
-          {/* eBay posting */}
-          {group.postStatus === "posted" ? (
-            <>
-              <p className="post-result ok">
-                ✅ Posted to eBay
-                {group.listingId ? (
-                  <>
-                    {" "}
-                    ·{" "}
-                    <a
-                      href={`https://www.ebay.com/itm/${group.listingId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      View listing ↗
-                    </a>
-                  </>
-                ) : null}
-              </p>
-              {(group.postWarnings ?? []).map((w) => (
-                <p className="post-result warn" key={w}>
-                  ⚠️ {w}
-                </p>
-              ))}
-            </>
-          ) : ebayConnected ? (
-            <div className="post-row">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => onPost(group.id)}
-                disabled={
-                  group.postStatus === "posting" ||
-                  draftIssues(group).length > 0
-                }
+              <div
+                className={`stat editable${priceMissing ? " needs-attention" : ""}`}
               >
-                {group.postStatus === "posting" ? (
-                  <>
-                    <span className="spinner" aria-hidden="true" /> Posting to
-                    eBay…
-                  </>
-                ) : (
-                  "🚀 Post this to eBay"
+                <label className="k" htmlFor={`price-${group.id}`}>
+                  Price
+                </label>
+                <div className="price-input">
+                  <span aria-hidden="true">$</span>
+                  <input
+                    id={`price-${group.id}`}
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    value={priceToInput(listing.suggested_price)}
+                    onChange={(e) =>
+                      onEdit(group.id, {
+                        suggested_price:
+                          e.target.value === "" ? "" : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                {group.comps?.ok && group.comps.median !== undefined && (
+                  <span className="comps-line" title={group.comps.basis}>
+                    Market: {group.comps.count} similar active listings, $
+                    {group.comps.low?.toFixed(0)}–$
+                    {group.comps.high?.toFixed(0)}
+                    {" · "}
+                    <button
+                      type="button"
+                      className="comps-use"
+                      onClick={() =>
+                        onEdit(group.id, {
+                          suggested_price:
+                            group.comps!.listPrice ?? group.comps!.median,
+                        })
+                      }
+                    >
+                      {/* listPrice = median + the deployment's storewide markup */}
+                      {group.comps.listPrice !== undefined
+                        ? `use $${group.comps.listPrice.toFixed(2)} (median + markup)`
+                        : `use median $${group.comps.median.toFixed(2)}`}
+                    </button>
+                  </span>
                 )}
-              </button>
-              {group.postStatus === "error" && group.postError && (
-                <p className="post-result err">⚠️ {group.postError}</p>
+              </div>
+              <div className="stat editable">
+                <label className="k" htmlFor={`cond-${group.id}`}>
+                  Condition
+                </label>
+                <select
+                  id={`cond-${group.id}`}
+                  value={listing.condition ?? "GOOD"}
+                  onChange={(e) =>
+                    onEdit(group.id, {
+                      condition: e.target.value,
+                      ebay_condition: "",
+                    })
+                  }
+                >
+                  {/* Keep an unexpected model value selectable rather than losing it. */}
+                  {listing.condition &&
+                    !CONDITIONS.some((c) => c.value === listing.condition) && (
+                      <option value={listing.condition}>
+                        {listing.condition.replace(/_/g, " ")}
+                      </option>
+                    )}
+                  {CONDITIONS.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {listing.brand && (
+                <div className="stat">
+                  <div className="k">Brand</div>
+                  <div className="v">{listing.brand}</div>
+                </div>
+              )}
+              {(sizeRequired || listing.size) && (
+                <div
+                  className={`stat editable${sizeMissing ? " needs-attention" : ""}`}
+                >
+                  <label className="k" htmlFor={`size-${group.id}`}>
+                    Size
+                  </label>
+                  <input
+                    id={`size-${group.id}`}
+                    type="text"
+                    className="size-input"
+                    value={listing.size ?? ""}
+                    placeholder={sizeRequired ? "e.g. M, 32x34, 10.5" : "—"}
+                    onChange={(e) => onEdit(group.id, { size: e.target.value })}
+                  />
+                </div>
               )}
             </div>
-          ) : (
-            <p className="post-hint">
-              Connect eBay (top of page) to post this listing.
+
+            {sizeMissing && (
+              <p className="size-warning" role="alert">
+                ⚠️ No size found on the tag. eBay now blocks apparel listings
+                without a standard size — check the photos or measure the item,
+                then fill in Size above before posting.
+              </p>
+            )}
+
+            {priceMissing && (
+              <p className="size-warning" role="alert">
+                ⚠️ No price yet — the analysis couldn&rsquo;t estimate one for
+                this item. Set a price above before posting
+                {group.comps?.ok ? " (see the market check under Price)" : ""}.
+              </p>
+            )}
+
+            <div className="result-field">
+              <label>Description</label>
+              <textarea
+                value={listing.description}
+                onChange={(e) =>
+                  onEdit(group.id, { description: e.target.value })
+                }
+                rows={8}
+              />
+              <div className="copy-row">
+                <CopyButton text={listing.description} label="description" />
+              </div>
+            </div>
+
+            <button
+              className="btn btn-ghost"
+              type="button"
+              onClick={() => onRetry(group.id)}
+            >
+              Re-analyze selected photos (replaces this draft)
+            </button>
+          </fieldset>
+
+          <section
+            className="listing-marketplace"
+            aria-label="Facebook Marketplace"
+          >
+            <h3 className="listing-section-title">Facebook Marketplace</h3>
+            <p>
+              Fill the title, price, and description. Add photos and publish on
+              Facebook.
             </p>
-          )}
-        </fieldset>
+            <FacebookMarketplaceButton
+              title={listing.title}
+              description={listing.description}
+              price={priceNum}
+            />
+          </section>
+
+          <details className="listing-marketplace">
+            <summary className="listing-section-title">
+              eBay listing and publishing
+            </summary>
+            <div className="listing-ebay-body">
+              <DraftControls
+                group={group}
+                photoById={photoById}
+                onGroupEdit={onGroupEdit}
+              />
+              {group.postStatus === "posted" ? (
+                <>
+                  <p className="post-result ok">
+                    ✅ Posted to eBay
+                    {group.listingId ? (
+                      <>
+                        {" "}
+                        ·{" "}
+                        <a
+                          href={`https://www.ebay.com/itm/${group.listingId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          View listing ↗
+                        </a>
+                      </>
+                    ) : null}
+                  </p>
+                  {(group.postWarnings ?? []).map((w) => (
+                    <p className="post-result warn" key={w}>
+                      ⚠️ {w}
+                    </p>
+                  ))}
+                </>
+              ) : ebayConnected ? (
+                <div className="post-row">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => onPost(group.id)}
+                    disabled={
+                      group.postStatus === "posting" ||
+                      draftIssues(group).length > 0
+                    }
+                  >
+                    {group.postStatus === "posting" ? (
+                      <>
+                        <span className="spinner" aria-hidden="true" /> Posting
+                        to eBay…
+                      </>
+                    ) : (
+                      "🚀 Post this to eBay"
+                    )}
+                  </button>
+                  {group.postStatus === "error" && group.postError && (
+                    <p className="post-result err">⚠️ {group.postError}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="post-hint">
+                  Connect eBay (top of page) to post this listing.
+                </p>
+              )}
+            </div>
+          </details>
+        </div>
       )}
     </article>
   );

@@ -81,6 +81,12 @@ async function draft(page: Page) {
   await expect(page.locator(".thumb")).toHaveCount(2);
   await page.getByRole("button", { name: "These photos are one item" }).click();
   await page.getByRole("button", { name: /Write.*listing/i }).click();
+  await expect(
+    page
+      .getByRole("region", { name: "Facebook Marketplace" })
+      .getByRole("button", { name: "Fill Facebook Listing" }),
+  ).toBeVisible();
+  await page.getByText("eBay listing and publishing", { exact: true }).click();
   await expect(page.getByText("Cameras", { exact: true })).toBeVisible();
 }
 async function shipping(page: Page) {

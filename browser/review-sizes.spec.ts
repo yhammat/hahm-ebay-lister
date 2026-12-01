@@ -133,6 +133,7 @@ test("editing the size updates US Shoe Size, converting EU to US", async ({ page
   await seedShoes(page);
   await page.getByLabel("Size SHOE-0", { exact: true }).fill("EU 44");
   await page.getByRole("button", { name: "Review details" }).first().click();
+  await page.getByText("eBay listing and publishing", { exact: true }).click();
   await expect(page.getByLabel("US Shoe Size", { exact: true })).toHaveValue("10");
   await page.getByLabel("Size SHOE-0", { exact: true }).fill("US 9.5 D");
   await expect(page.getByLabel("US Shoe Size", { exact: true })).toHaveValue("9.5");
@@ -143,6 +144,7 @@ test("empty required and recommended specifics are highlighted", async ({ page }
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedShoes(page);
   await page.getByRole("button", { name: "Review details" }).first().click();
+  await page.getByText("eBay listing and publishing", { exact: true }).click();
   const summary = page.locator(".specifics-missing-summary");
   await expect(summary).toContainText("Required, still empty: Brand.");
   await expect(summary).toContainText("Recommended, still empty: Shoe Width, Color.");
