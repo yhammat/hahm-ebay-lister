@@ -205,6 +205,12 @@ it("removes review labels while preserving actual flaws and measurements wording
     ),
   ).toBe("Untested. Stain on back; missing button. Tags are attached.");
 });
+it("retains headings, paragraphs, and bullets in listing descriptions", () => {
+  const description = "Condition\r\nSmall chip on the rim.\r\n\r\nItem Details\r\n• Ceramic\r\n• Cream";
+  expect(cleanGeneratedDescription(description)).toBe(
+    "Condition\nSmall chip on the rim.\n\nItem Details\n• Ceramic\n• Cream",
+  );
+});
 it("rejects the wrong color, hood, sizing and graphic found in live retrieval", () => {
   const l = {
     ...shirt,
